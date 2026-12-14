@@ -15,6 +15,7 @@ from memoria import GestorMemoria
 from modelos import Proceso
 from planificador import PlanificadorSRTF
 from simulador import Simulador
+from vista_consola import formatear_reporte_final, formatear_tablero
 
 
 def crear_proceso(pid: str, tamano: int, arribo: int = 0, irrupcion: int = 5) -> Proceso:
@@ -144,6 +145,49 @@ class TestIntegracionSimulador(unittest.TestCase):
         self.assertEqual(por_pid["P5"].tiempo_fin, 13)
         self.assertEqual(por_pid["P3"].tiempo_fin, 17)
         self.assertEqual(sim.reloj, 17)
+
+        # P3 arriba en t=2, queda LISTO Y SUSPENDIDO, e ingresa a LISTO en t=6
+        self.assertEqual(por_pid["P3"].tiempo_ingreso_listos, 6)
+        self.assertEqual(por_pid["P3"].tiempo_retorno, 11)   # 17 - 6
+        self.assertEqual(por_pid["P3"].tiempo_espera, 7)     # 11 - 4
+        self.assertEqual(por_pid["P3"].tiempo_respuesta, 7)  # 13 - 6
+
+    def test_estadisticas_excluyen_espera_en_nuevo(self):
+        procesos = [crear_proceso(f"P{i}", 50, arribo=0, irrupcion=2) for i in range(1, 8)]
+        sim = Simulador(procesos)
+        self.assertTrue(sim.ejecutar_hasta_final())
+
+        por_pid = {p.pid: p for p in sim.procesos_terminados}
+        # P6 y P7 esperan en NUEVO por cupo de multiprogramación (ingresan en t=2 y t=4)
+        for pid, t_esperado in (("P6", 2), ("P7", 4)):
+            self.assertEqual(por_pid[pid].tiempo_arribo, 0)
+            self.assertEqual(por_pid[pid].tiempo_ingreso_listos, t_esperado)
+            self.assertEqual(por_pid[pid].tiempo_retorno, por_pid[pid].tiempo_fin - t_esperado)
+            self.assertEqual(por_pid[pid].tiempo_espera, por_pid[pid].tiempo_retorno - 2)
+            self.assertEqual(por_pid[pid].tiempo_respuesta, por_pid[pid].tiempo_inicio - t_esperado)
+
+    def test_tablero_diferencia_memoria_disponible_y_fragmentacion_externa(self):
+        sim = Simulador(obtener_dataset_ejemplo())
+        # En t=0..3 no hay fragmentación externa (P3 en t=2 no cabe ni en total libre)
+        eventos_t0 = sim.ejecutar_paso()
+        tablero_t0 = formatear_tablero(sim, eventos_t0)
+        self.assertIn("Memoria Disponible:", tablero_t0)
+        self.assertNotIn("Fragmentación Externa:", tablero_t0)
+
+        # Avanzar hasta t=4: P2 finaliza y libera 150K; quedan 250K discontinuos (150K + 100K)
+        # y P3 (160K) está en LISTO Y SUSPENDIDO -> hay fragmentación externa
+        while sim.reloj < 4:
+            sim.avanzar_reloj()
+            eventos = sim.ejecutar_paso()
+        tablero_t4 = formatear_tablero(sim, eventos)
+        self.assertIn("Fragmentación Externa:", tablero_t4)
+        self.assertNotIn("Memoria Disponible:", tablero_t4)
+
+    def test_reporte_final_incluye_t_listo(self):
+        sim = Simulador(obtener_dataset_ejemplo())
+        sim.ejecutar_hasta_final()
+        reporte = formatear_reporte_final(sim)
+        self.assertIn("T.Listo", reporte)
 
     def test_limite_multiprogramacion_5(self):
         procesos = [crear_proceso(f"P{i}", 50, arribo=0, irrupcion=2) for i in range(1, 8)]

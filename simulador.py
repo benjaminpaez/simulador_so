@@ -90,6 +90,8 @@ class Simulador:
             if ok:
                 self.planificador.cola_suspendidos.pop(i)
                 p_susp.estado = EstadoProceso.LISTO
+                if p_susp.tiempo_ingreso_listos is None:
+                    p_susp.tiempo_ingreso_listos = t
                 self.planificador.cola_listos.append(p_susp)
                 eventos.append(
                     f"DES-SUSPENSIÓN: Proceso {p_susp.pid} ({p_susp.tamano} KB) obtiene partición "
@@ -113,6 +115,8 @@ class Simulador:
             ok, msg_asig = self.gestor_memoria.asignar_best_fit(p_adm)
             if ok:
                 p_adm.estado = EstadoProceso.LISTO
+                if p_adm.tiempo_ingreso_listos is None:
+                    p_adm.tiempo_ingreso_listos = t
                 self.planificador.cola_listos.append(p_adm)
                 eventos.append(
                     f"ADMISIÓN -> LISTO: Proceso {p_adm.pid} admitido en cupo ({self.total_activos}/"

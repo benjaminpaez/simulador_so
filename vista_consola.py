@@ -166,7 +166,6 @@ def formatear_tablero(simulador: Simulador, eventos: List[str]) -> str:
     huecos = simulador.gestor_memoria.huecos_libres()
     cant_huecos = len(huecos)
     existe_frag = simulador.gestor_memoria.hay_fragmentacion_externa(procesos_esperando_mem)
-    frag_total = libre_total if existe_frag else 0
 
     if existe_frag:
         mayor_hueco = simulador.gestor_memoria.mayor_hueco_disponible()
@@ -175,14 +174,12 @@ def formatear_tablero(simulador: Simulador, eventos: List[str]) -> str:
             for p in procesos_esperando_mem
             if mayor_hueco < p.tamano <= libre_total
         ]
-        detalle_frag = f"{frag_total} KB (Discontinua en {cant_huecos} huecos; afecta a: {', '.join(afectados)})"
+        out.append(
+            f" Fragmentación Externa: {libre_total} KB "
+            f"(Discontinua en {cant_huecos} huecos; mayor hueco: {mayor_hueco} KB; afecta a: {', '.join(afectados)})"
+        )
     else:
-        detalle_frag = "0 KB (Ningún proceso en espera bloqueado por memoria fragmentada)"
-
-    out.append(
-        f" Memoria Libre Total: {libre_total} KB ({cant_huecos} hueco(s)) | "
-        f"Fragmentación Externa Total: {detalle_frag}"
-    )
+        out.append(f" Memoria Disponible: {libre_total} KB ({cant_huecos} hueco(s))")
     out.append("")
 
     p_exec_str = (
@@ -274,13 +271,14 @@ def formatear_reporte_final(simulador: Simulador) -> str:
         out.append(gantt)
 
     procesos_ordenados = sorted(simulador.procesos_terminados, key=lambda p: (p.tiempo_arribo, p.pid))
-    tabla_sep = "+---------+--------+--------+--------+--------+--------+--------+----------+"
-    tabla_cab = "| Proceso | Ta     | Ti     | T.Ini  | Tf     | Tr     | Te     | T.Resp   |"
+    tabla_sep = "+---------+--------+---------+--------+--------+--------+--------+--------+----------+"
+    tabla_cab = "| Proceso | Ta     | T.Listo | Ti     | T.Ini  | Tf     | Tr     | Te     | T.Resp   |"
     out.append("\n" + tabla_sep)
     out.append(tabla_cab)
     out.append(tabla_sep)
 
     for p in procesos_ordenados:
+        t_listo = p.tiempo_ingreso_listos if p.tiempo_ingreso_listos is not None else "-"
         t_ini = p.tiempo_inicio if p.tiempo_inicio is not None else "-"
         t_fin = p.tiempo_fin if p.tiempo_fin is not None else "-"
         tr = p.tiempo_retorno if p.tiempo_retorno is not None else 0
@@ -288,7 +286,7 @@ def formatear_reporte_final(simulador: Simulador) -> str:
         t_resp = p.tiempo_respuesta if p.tiempo_respuesta is not None else 0
 
         out.append(
-            f"| {p.pid:<7} | {p.tiempo_arribo:<6} | {p.tiempo_irrupcion:<6} | "
+            f"| {p.pid:<7} | {p.tiempo_arribo:<6} | {t_listo:<7} | {p.tiempo_irrupcion:<6} | "
             f"{t_ini:<6} | {t_fin:<6} | {tr:<6} | {te:<6} | {t_resp:<8} |"
         )
 

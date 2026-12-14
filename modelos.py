@@ -27,19 +27,20 @@ class Proceso:
     estado: EstadoProceso = EstadoProceso.NUEVO
     tiempo_inicio: Optional[int] = None       # Instante en que tocó la CPU por 1ra vez
     tiempo_fin: Optional[int] = None          # Instante en que finalizó (Tf)
+    tiempo_ingreso_listos: Optional[int] = None  # Instante en que ingresó a la Cola de Listos
     particion_id: Optional[int] = None        # ID de la partición asignada en RAM
     direccion_base: Optional[int] = None      # Dirección de memoria física inicial (KB)
 
     @property
     def tiempo_retorno(self) -> Optional[int]:
-        """Tiempo de Retorno (Tr = Tf - Ta)."""
-        if self.tiempo_fin is not None:
-            return self.tiempo_fin - self.tiempo_arribo
+        """Tiempo de Retorno desde ingreso a Cola de Listos (Tr = Tf - T_listo)."""
+        if self.tiempo_fin is not None and self.tiempo_ingreso_listos is not None:
+            return self.tiempo_fin - self.tiempo_ingreso_listos
         return None
 
     @property
     def tiempo_espera(self) -> Optional[int]:
-        """Tiempo de Espera (Te = Tr - Ti)."""
+        """Tiempo de Espera en Cola de Listos (Te = Tr - Ti)."""
         tr = self.tiempo_retorno
         if tr is not None:
             return tr - self.tiempo_irrupcion
@@ -47,9 +48,9 @@ class Proceso:
 
     @property
     def tiempo_respuesta(self) -> Optional[int]:
-        """Tiempo de Respuesta (T_resp = tiempo_inicio - Ta)."""
-        if self.tiempo_inicio is not None:
-            return self.tiempo_inicio - self.tiempo_arribo
+        """Tiempo de Respuesta desde ingreso a Cola de Listos (T_resp = tiempo_inicio - T_listo)."""
+        if self.tiempo_inicio is not None and self.tiempo_ingreso_listos is not None:
+            return self.tiempo_inicio - self.tiempo_ingreso_listos
         return None
 
     def __repr__(self) -> str:
